@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Neos\MetaData\Domain\Dto;
 
-final readonly class MetaDataEditorDefinition {
+final class MetaDataEditorDefinition {
 
     /**
      * @param string|null $editorType Editor type (e.g. "Neos.Neos/Inspector/Editors/TextAreaEditor")
      * @param array<mixed> $options Editor specific options (e.g. ['rows' => 3])
      */
     private function __construct(
-        public string|null $editorType,
-        public array $options,
+        public readonly string|null $editorType,
+        public readonly array $options,
     ) {
     }
 
