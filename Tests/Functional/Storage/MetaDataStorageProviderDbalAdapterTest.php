@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Neos\MetaData\Tests\Functional\Storage;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
-use Doctrine\DBAL\Platforms\SqlitePlatform;
+use Doctrine\DBAL\Driver\AbstractMySQLDriver;
+use Doctrine\DBAL\Driver\AbstractSQLiteDriver;
 use Doctrine\ORM\EntityManagerInterface;
 use Neos\Flow\Tests\FunctionalTestCase;
 use Neos\MetaData\Domain\Dto\MetaDataAssetReference;
@@ -48,7 +48,10 @@ class MetaDataStorageProviderDbalAdapterTest extends FunctionalTestCase
         /** @var EntityManagerInterface $entityManager */
         $entityManager = self::$bootstrap->getObjectManager()->get(EntityManagerInterface::class);
         $connection = $entityManager->getConnection();
-        $this->mySql = $connection->getDatabasePlatform() instanceof AbstractMySQLPlatform || $connection->getDatabasePlatform() instanceof SqlitePlatform;
+        // The driver is checked instead of the platform class, which is spelled `MySqlPlatform` in
+        // Doctrine DBAL 2.x and `MySQLPlatform` in 3.x.
+        $driver = $connection->getDriver();
+        $this->mySql = $driver instanceof AbstractMySQLDriver || $driver instanceof AbstractSQLiteDriver;
 
         parent::setUp();
 

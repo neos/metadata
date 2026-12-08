@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Neos\Flow\Persistence\Doctrine\Migrations;
 
-use Doctrine\DBAL\Platforms\MySqlPlatform;
+use Doctrine\DBAL\Driver\AbstractMySQLDriver;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
@@ -17,7 +17,7 @@ final class Version20260415145934 extends AbstractMigration
 
     public function up(Schema $schema): void
     {
-        $this->abortIf(!$this->connection->getDatabasePlatform() instanceof MySqlPlatform, 'Migration can only be executed safely on MySQL/MariaDB.');
+        $this->abortIf(!$this->connection->getDriver() instanceof AbstractMySQLDriver, 'Migration can only be executed safely on MySQL/MariaDB.');
 
         $this->addSql('CREATE TABLE neos_metadata_value (
             `asset_source_id` VARCHAR(255) DEFAULT NULL,
@@ -31,7 +31,7 @@ final class Version20260415145934 extends AbstractMigration
 
     public function down(Schema $schema): void
     {
-        $this->abortIf(!$this->connection->getDatabasePlatform() instanceof MySqlPlatform, 'Migration can only be executed safely on MySQL/MariaDB.');
+        $this->abortIf(!$this->connection->getDriver() instanceof AbstractMySQLDriver, 'Migration can only be executed safely on MySQL/MariaDB.');
 
         $this->addSql('DROP TABLE neos_metadata_value');
     }

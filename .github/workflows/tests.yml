@@ -17,6 +17,10 @@ jobs:
       fail-fast: false
       matrix:
         php-versions: ['8.4']
+        # PHPStan only knows the symbols of the installed Doctrine DBAL line, and the two lines spell
+        # some platform classes differently. Pinning both lines keeps a reference to a class that only
+        # exists in one of them from slipping through.
+        dbal-versions: ['^2.13', '^3']
 
     steps:
       - uses: actions/checkout@v5
@@ -30,13 +34,12 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/.composer/cache
-          key: dependencies-composer-${{ hashFiles('composer.json') }}
+          key: dependencies-composer-${{ hashFiles('composer.json') }}-dbal-${{ matrix.dbal-versions }}
 
       - name: Install dependencies
-        uses: php-actions/composer@v6
-        with:
-          php_version: ${{ matrix.php-versions }}
-          version: 2
+        run: |
+          composer require --no-update --no-interaction "doctrine/dbal:${{ matrix.dbal-versions }}"
+          composer install --no-interaction --no-progress
 
       - name: PHPStan
         run: vendor/bin/phpstan analyse -c phpstan.ci.neon --no-progress

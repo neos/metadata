@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Neos\MetaData\Storage;
 
 use Doctrine\DBAL\Connection;
-/** @phpstan-ignore class.nameCase */
-use Doctrine\DBAL\Platforms\MySqlPlatform;
+use Doctrine\DBAL\Driver\AbstractMySQLDriver;
 use Neos\Flow\Annotations as Flow;
 use Neos\MetaData\Domain\Dto\MetaDataAssetReference;
 use Neos\MetaData\Domain\Dto\MetaDataDimensionSpacePoint;
@@ -30,16 +29,15 @@ class MetaDataStorageProviderDbalAdapter implements MetaDataStorage, MetaDataSto
      * Whether the connected database is MySQL or MariaDB. The upsert and the effective-value ranking of
      * `findAssets()` are emitted slightly differently for those versus other databases (PostgreSQL,
      * SQLite) because neither `ON DUPLICATE KEY UPDATE`/`FIELD()` nor `INSERT ... ON CONFLICT` are
-     * portable. Detecting the platform through the connection keeps this adapter working with both the
-     * Doctrine DBAL 2.x and 3.x line.
+     * portable. The driver is checked instead of the platform class, because the latter is spelled
+     * `MySqlPlatform` in Doctrine DBAL 2.x and `MySQLPlatform` in 3.x, and this adapter supports both.
      */
     private readonly bool $mySql;
 
     public function __construct(
         private readonly Connection $connection,
     ) {
-        /** @phpstan-ignore class.nameCase */
-        $this->mySql = $connection->getDatabasePlatform() instanceof MySqlPlatform;
+        $this->mySql = $connection->getDriver() instanceof AbstractMySQLDriver;
     }
 
     public function setMetaDataPropertyValue(MetaDataAssetReference $assetReference, MetaDataPropertyName $propertyName, string|int|bool $propertyValue, MetaDataDimensionSpacePoint|MetaDataGlobalScope $scope): void
@@ -207,10 +205,13 @@ class MetaDataStorageProviderDbalAdapter implements MetaDataStorage, MetaDataSto
 
     public function findAllStoredValues(): iterable
     {
-        $query = $this->connection->createQueryBuilder();
-        $query->select('asset_source_id', 'asset_id', 'property_name', 'property_value', 'dimension_hash')
-            ->from(self::TABLE_NAME);
-        foreach ($query->executeQuery()->iterateAssociative() as $row) {
+        // The query builder is not used here: it is executed through `execute()` in Doctrine DBAL 2.x
+        // and through `executeQuery()` in 3.x, so the static query is written as plain SQL instead.
+        $query = $this->connection->executeQuery(sprintf(
+            'SELECT asset_source_id, asset_id, property_name, property_value, dimension_hash FROM %s',
+            self::TABLE_NAME,
+        ));
+        foreach ($query->iterateAssociative() as $row) {
             /** @var string $assetSourceId */
             $assetSourceId = $row['asset_source_id'];
             /** @var string $assetId */
