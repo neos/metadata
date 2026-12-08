@@ -16,7 +16,7 @@ can be declared to have a *global scope*, giving them a single value shared by a
 ## Requirements
 
 * PHP 8.4 or newer
-* `neos/media` 8.3, 8.4 or 9.0
+* Neos 9 (`neos/media` 9.x and `neos/contentrepositoryregistry`)
 * MySQL, MariaDB or PostgreSQL (shipped Doctrine migrations and the DBAL storage adapter cover both lines)
 
 ## Installation
@@ -69,10 +69,9 @@ Neos:
       'copyright': ~
 ```
 
-Dimensions are *not* configured in this package. They are taken from the Content Repository content
-dimension presets (`Neos.ContentRepository.contentDimensions`) via
-`DimensionSpacePointProviderContentRepositoryAdapter`. If no content dimensions are configured, the
-only valid dimension space point is the empty one.
+Dimensions are *not* configured in this package. They are taken from the content repository selected
+by `Neos.MetaData.contentRepositoryId` (default: `default`). If no content dimensions are configured,
+the only valid dimension space point is the empty one.
 
 Changing `globalScope` of a property that already has values stored leaves values behind that no longer
 match its scope. Those are never returned when reading, see [`assetmetadata:repair`](#command-line).

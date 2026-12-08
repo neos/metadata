@@ -1,5 +1,7 @@
 Neos:
   MetaData:
+    # Content repository used to resolve content dimensions in Neos 9
+    contentRepositoryId: 'default'
     metaDataProperties:
       'copyright':
         type: string

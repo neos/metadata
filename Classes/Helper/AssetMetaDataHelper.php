@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Neos\MetaData\Helper;
 
 use Neos\Eel\ProtectedContextAwareInterface;
+use Neos\Flow\Annotations as Flow;
 use Neos\Media\Domain\Model\Asset;
 use Neos\MetaData\Domain\Dto\MetaDataAssetReference;
 use Neos\MetaData\Domain\Dto\MetaDataDimensionSpacePoint;
@@ -12,11 +14,8 @@ use Neos\MetaData\MetaDataManager;
 class AssetMetaDataHelper implements ProtectedContextAwareInterface
 {
 
-    public function __construct(
-        protected MetaDataManager $metaDataManager,
-    )
-    {
-    }
+    #[Flow\Inject]
+    protected MetaDataManager $metaDataManager;
 
     /**
      * The effective metadata of the given asset by property name, with dimension fallbacks applied
@@ -38,8 +37,11 @@ class AssetMetaDataHelper implements ProtectedContextAwareInterface
      * @param array<string,string> $coordinates dimension coordinates, e.g. ['language' => 'de']. Empty = the default dimension
      * @return string|int|bool|null Value of the metadata property or NULL if it was not set (or explicitly reset)
      */
-    public function getMetaDataProperty(Asset $asset, string $propertyName, array $coordinates = []): string|int|bool|null
-    {
+    public function getMetaDataProperty(
+        Asset $asset,
+        string $propertyName,
+        array $coordinates = []
+    ): string|int|bool|null {
         return $this->metaDataManager->getMetaDataPropertyValue(
             MetaDataAssetReference::create($asset->assetSourceIdentifier, $asset->getIdentifier()),
             $propertyName,

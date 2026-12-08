@@ -3,11 +3,18 @@ declare(strict_types=1);
 
 namespace Neos\MetaData\DimensionSpacePointProvider;
 
-use Neos\ContentRepository\Domain\Service\ConfigurationContentDimensionPresetSource;
+use Neos\ContentRepository\Core\Dimension\ContentDimension;
+use Neos\ContentRepository\Core\Dimension\ContentDimensionSourceInterface;
+use Neos\ContentRepository\Core\Dimension\ContentDimensionValue;
+use Neos\ContentRepository\Core\DimensionSpace\DimensionSpacePoint;
+use Neos\ContentRepository\Core\DimensionSpace\InterDimensionalVariationGraph;
 use Neos\MetaData\Domain\Dto\MetaDataDimensionSpacePoint;
 use Neos\MetaData\Domain\Dto\MetaDataDimensionSpacePoints;
 
-class DimensionSpacePointProviderContentRepositoryAdapter implements DimensionSpacePointProvider
+/**
+ * Dimension space point provider for the Neos 9 content repository.
+ */
+final class DimensionSpacePointProviderContentRepositoryAdapter implements DimensionSpacePointProvider
 {
     /**
      * @var array<string, array{
@@ -20,45 +27,24 @@ class DimensionSpacePointProviderContentRepositoryAdapter implements DimensionSp
     private ?array $allPresets = null;
 
     public function __construct(
-        private readonly ConfigurationContentDimensionPresetSource $configurationContentDimensionPresetSource,
+        private readonly ContentDimensionSourceInterface $contentDimensionSource,
+        private readonly InterDimensionalVariationGraph $variationGraph,
+        private readonly DimensionSpacePoint $defaultDimensionSpacePoint,
     ) {
     }
 
     public function getDimensionSpacePoints(): MetaDataDimensionSpacePoints
     {
-        $presets = $this->getAllPresets();
-        return MetaDataDimensionSpacePoints::create(...array_map(
-            fn ($coords) => MetaDataDimensionSpacePoint::fromCoordinates($coords),
-            $this->createAllPresetCombinations($presets)
-        ));
-    }
-
-    /**
-     * @return array<string, array{
-     *     default?: string,
-     *     presets?: array<string, array{
-     *         values?: list<string>
-     *     }>
-     * }>
-     */
-    private function getAllPresets(): array
-    {
-        if ($this->allPresets === null) {
-            /** @phpstan-ignore assign.propertyType */
-            $this->allPresets = $this->configurationContentDimensionPresetSource->getAllPresets();
+        $dimensionSpacePoints = [];
+        foreach ($this->variationGraph->getDimensionSpacePoints() as $dimensionSpacePoint) {
+            $dimensionSpacePoints[] = MetaDataDimensionSpacePoint::fromCoordinates($dimensionSpacePoint->coordinates);
         }
-        /** @phpstan-ignore return.type */
-        return $this->allPresets;
+        return MetaDataDimensionSpacePoints::create(...$dimensionSpacePoints);
     }
 
     public function getDefaultDimensionSpacePoint(): MetaDataDimensionSpacePoint
     {
-        $presets = $this->getAllPresets();
-        $ccordinates = [];
-        foreach ($presets as $dimensionName => $dimensionConfig) {
-            $ccordinates[$dimensionName] = $dimensionConfig['default'] ?? '';
-        }
-        return MetaDataDimensionSpacePoint::fromCoordinates($ccordinates);
+        return MetaDataDimensionSpacePoint::fromCoordinates($this->defaultDimensionSpacePoint->coordinates);
     }
 
     public function getDimensionSpacePointChain(?MetaDataDimensionSpacePoint $dimensionSpacePoint = null): MetaDataDimensionSpacePoints
@@ -101,10 +87,10 @@ class DimensionSpacePointProviderContentRepositoryAdapter implements DimensionSp
         }
 
         // Sort by total fallback distance: most specific (0) first
-        usort($combos, fn ($a, $b) => $a['distance'] <=> $b['distance']);
+        usort($combos, static fn ($a, $b) => $a['distance'] <=> $b['distance']);
 
         $spacePoints = array_map(
-            fn ($combo) => MetaDataDimensionSpacePoint::fromCoordinates($combo['coords']),
+            static fn ($combo) => MetaDataDimensionSpacePoint::fromCoordinates($combo['coords']),
             $combos
         );
 
@@ -113,66 +99,53 @@ class DimensionSpacePointProviderContentRepositoryAdapter implements DimensionSp
 
     public function isDimensionSpacePointValid(MetaDataDimensionSpacePoint $dimensionSpacePoint): bool
     {
-        if (empty($this->getAllPresets())) {
-            return $dimensionSpacePoint->coordinates === [];
-        }
-
-        if (count($dimensionSpacePoint->coordinates) !== count($this->getAllPresets())) {
-            return false;
-        }
-
-        $presetIdentifiers = [];
-        foreach ($dimensionSpacePoint->coordinates as $dimensionName => $value) {
-            foreach ($this->getAllPresets()[$dimensionName]['presets'] ?? [] as $presetIdentifier => $preset) {
-                $values = $preset['values'] ?? null;
-                if ($values !== null && $values[0] === $value) {
-                    $presetIdentifiers[$dimensionName] = $presetIdentifier;
-                    break;
-                }
-            }
-            if (!isset($presetIdentifiers[$dimensionName])) {
-                return false;
-            }
-        }
-
-        return $this->configurationContentDimensionPresetSource->isPresetCombinationAllowedByConstraints($presetIdentifiers);
+        return $this->variationGraph->getDimensionSpacePoints()->contains(
+            DimensionSpacePoint::fromArray($dimensionSpacePoint->coordinates)
+        );
     }
 
     /**
-     * The cartesian product of all configured dimension presets.
-     *
-     * A coordinate is the primary value of a preset, not its identifier – the two are usually the same
-     * but need not be (a preset "german" can have the values ["de"]). Everything else in this class
-     * works with values: the fallback chain matches on `values[0]` and the default dimension space point
-     * is built from the `default` of each dimension.
-     *
-     * Presets without values are skipped, because they could never be matched anyway.
-     */
-    /**
-     * @param array<string, array{
+     * @return array<string, array{
      *     default?: string,
      *     presets?: array<string, array{
      *         values?: list<string>
      *     }>
-     * }> $input
-     * @return list<array<string, string>>
+     * }>
      */
-    function createAllPresetCombinations(array $input): array
+    protected function getAllPresets(): array
     {
-        $result = [[]];
-        foreach ($input as $dimensionName => $dimensionConfig) {
-            $append = [];
-            foreach ($dimensionConfig['presets'] ?? [] as $preset) {
-                if (!isset($preset['values'][0])) {
-                    continue;
-                }
-                foreach ($result as $coordinates) {
-                    $append[] = $coordinates + [$dimensionName => (string) $preset['values'][0]];
+        if ($this->allPresets === null) {
+            $presets = [];
+            foreach ($this->contentDimensionSource->getContentDimensionsOrderedByPriority() as $dimensionName => $dimension) {
+                $dimensionLabel = $dimension->getConfigurationValue('label');
+                $presets[$dimensionName] = [
+                    'label' => is_string($dimensionLabel) ? $dimensionLabel : $dimensionName,
+                    'presets' => [],
+                ];
+                foreach ($dimension->values as $dimensionValue) {
+                    $valueLabel = $dimensionValue->getConfigurationValue('label');
+                    $presets[$dimensionName]['presets'][$dimensionValue->value] = [
+                        'values' => $this->dimensionValueChain($dimension, $dimensionValue),
+                        'label' => is_string($valueLabel) ? $valueLabel : $dimensionValue->value,
+                    ];
                 }
             }
-            $result = $append;
+            $this->allPresets = $presets;
         }
 
-        return $result;
+        return $this->allPresets;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function dimensionValueChain(ContentDimension $dimension, ContentDimensionValue $dimensionValue): array
+    {
+        $chain = [$dimensionValue->value];
+        while (($generalization = $dimension->getGeneralization($dimensionValue)) !== null) {
+            $dimensionValue = $generalization;
+            $chain[] = $dimensionValue->value;
+        }
+        return $chain;
     }
 }
