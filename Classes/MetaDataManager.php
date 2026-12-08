@@ -19,6 +19,7 @@ use Neos\MetaData\Domain\Dto\MetaDataPropertyNames;
 use Neos\MetaData\Domain\Dto\MetaDataPropertyType;
 use Neos\MetaData\Domain\Dto\MetaDataPropertyValue;
 use Neos\MetaData\Domain\Dto\MetaDataPropertyValues;
+use Neos\MetaData\Service\AssetUpdateEmitter;
 use Neos\MetaData\Storage\MetaDataStorage;
 
 /**
@@ -38,6 +39,7 @@ class MetaDataManager
         private DimensionSpacePointProvider $dimensionSpacePointProvider,
         private MetaDataPropertyDefinitions $propertyDefinitions,
         private MetaDataStorage $storage,
+        private AssetUpdateEmitter $assetUpdateEmitter,
     ) {
     }
 
@@ -74,6 +76,7 @@ class MetaDataManager
             $propertyDefinition->type->coerceForStorage($value),
             $this->writeScope($propertyDefinition, $dimensionSpacePoint),
         );
+        $this->assetUpdateEmitter->emitAssetUpdated($assetReference);
     }
 
     public function unsetMetaDataPropertyValue(
@@ -89,6 +92,7 @@ class MetaDataManager
             $propertyDefinition->name,
             $this->writeScope($propertyDefinition, $dimensionSpacePoint),
         );
+        $this->assetUpdateEmitter->emitAssetUpdated($assetReference);
     }
 
     /**
