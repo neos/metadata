@@ -5,7 +5,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "neos/media": "^8.3 || ^8.4 || ^9.0",
+        "neos/media": "^8.3 || ^8.4",
         "webmozart/assert": "^1 || ^2",
         "doctrine/dbal": "^2.13 || ^3"
     },

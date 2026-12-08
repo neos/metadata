@@ -16,7 +16,7 @@ can be declared to have a *global scope*, giving them a single value shared by a
 ## Requirements
 
 * PHP 8.4 or newer
-* `neos/media` 8.3, 8.4 or 9.0
+* `neos/media` 8.3 or 8.4
 * MySQL, MariaDB or PostgreSQL (shipped Doctrine migrations and the DBAL storage adapter cover both lines)
 
 ## Installation
