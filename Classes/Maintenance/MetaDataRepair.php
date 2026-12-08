@@ -203,6 +203,6 @@ final class MetaDataRepair
         $chain = $this->dimensionSpacePointProvider->getDimensionSpacePointChain(
             $this->dimensionSpacePointProvider->getDefaultDimensionSpacePoint()
         );
-        return $chain->map(static fn (MetaDataDimensionSpacePoint $dimensionSpacePoint) => $dimensionSpacePoint->hash);
+        return array_values($chain->map(static fn (MetaDataDimensionSpacePoint $dimensionSpacePoint) => $dimensionSpacePoint->hash));
     }
 }

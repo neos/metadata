@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Neos\MetaData\Storage;
 
 use Doctrine\DBAL\Connection;
+/** @phpstan-ignore class.nameCase */
 use Doctrine\DBAL\Platforms\MySqlPlatform;
 use Neos\Flow\Annotations as Flow;
 use Neos\MetaData\Domain\Dto\MetaDataAssetReference;
@@ -37,6 +38,7 @@ class MetaDataStorageProviderDbalAdapter implements MetaDataStorage, MetaDataSto
     public function __construct(
         private readonly Connection $connection,
     ) {
+        /** @phpstan-ignore class.nameCase */
         $this->mySql = $connection->getDatabasePlatform() instanceof MySqlPlatform;
     }
 
@@ -121,6 +123,7 @@ class MetaDataStorageProviderDbalAdapter implements MetaDataStorage, MetaDataSto
         );
         // NOTE: No ordering – which of the values wins is a domain decision that is made by the MetaDataManager
         $values = [];
+        /** @var array{dimension_hash: string, property_value: string} $row */
         foreach ($query->iterateAssociative() as $row) {
             $values[$row['dimension_hash']] = $row['property_value'];
         }
@@ -232,7 +235,7 @@ class MetaDataStorageProviderDbalAdapter implements MetaDataStorage, MetaDataSto
     {
         $deleted = 0;
         foreach ($storedValues as $storedValue) {
-            $deleted += $this->connection->delete(self::TABLE_NAME, [
+            $deleted += (int)$this->connection->delete(self::TABLE_NAME, [
                 'asset_source_id' => $storedValue->assetReference->assetSourceId,
                 'asset_id' => $storedValue->assetReference->assetId,
                 'property_name' => $storedValue->propertyName->value,
@@ -324,6 +327,6 @@ class MetaDataStorageProviderDbalAdapter implements MetaDataStorage, MetaDataSto
         if ($scope instanceof MetaDataGlobalScope) {
             return [self::GLOBAL_DIMENSION_HASH];
         }
-        return $scope->map(static fn (MetaDataDimensionSpacePoint $dimensionSpacePoint) => $dimensionSpacePoint->hash);
+        return array_values($scope->map(static fn (MetaDataDimensionSpacePoint $dimensionSpacePoint) => $dimensionSpacePoint->hash));
     }
 }

@@ -648,7 +648,7 @@ class MetaDataManagerTest extends UnitTestCase
      */
     private static function hashesOf(MetaDataDimensionSpacePoints $dimensionSpacePoints): array
     {
-        return $dimensionSpacePoints->map(static fn (MetaDataDimensionSpacePoint $dimensionSpacePoint) => $dimensionSpacePoint->hash);
+        return array_values($dimensionSpacePoints->map(static fn (MetaDataDimensionSpacePoint $dimensionSpacePoint) => $dimensionSpacePoint->hash));
     }
 
     /**
@@ -656,6 +656,6 @@ class MetaDataManagerTest extends UnitTestCase
      */
     private static function valuesOf(MetaDataPropertyNames $propertyNames): array
     {
-        return $propertyNames->map(static fn (MetaDataPropertyName $propertyName) => $propertyName->value);
+        return array_values($propertyNames->map(static fn (MetaDataPropertyName $propertyName) => $propertyName->value));
     }
 }
