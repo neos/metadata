@@ -63,6 +63,7 @@ jobs:
             db-port: 3306
             db-user: root
             db-password: ''
+            db-charset: utf8mb4
             db-extension: mysql
             db-image: mariadb:11
             db-health-cmd: mariadb-admin ping --silent
@@ -71,6 +72,8 @@ jobs:
             db-port: 5432
             db-user: neos
             db-password: neos
+            # `utf8mb4` is a MySQL charset; Postgres rejects it as client_encoding
+            db-charset: utf8
             db-extension: pgsql
             db-image: postgres:16
             db-health-cmd: pg_isready -U neos -d neos
@@ -137,6 +140,8 @@ jobs:
                   dbname: 'neos'
                   user: '${{ matrix.db-user }}'
                   password: '${{ matrix.db-password }}'
+                  # Flow defaults to the MySQL charset `utf8mb4`, which Postgres rejects as client_encoding
+                  charset: '${{ matrix.db-charset }}'
           EOF
 
       - name: Composer Install

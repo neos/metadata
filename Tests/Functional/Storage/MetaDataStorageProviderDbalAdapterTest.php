@@ -332,7 +332,7 @@ class MetaDataStorageProviderDbalAdapterTest extends FunctionalTestCase
     {
         $other = MetaDataAssetReference::create('neos', 'other-asset');
         $this->storage->setMetaDataPropertyValue($this->asset, $this->caption, 'A cat', $this->en);
-        $this->storage->setMetaDataPropertyValue($other, MetaDataPropertyName::fromString('copyright'), '© Cat Photos', MetaDataGlobalScope::create());
+        $this->storage->setMetaDataPropertyValue($other, MetaDataPropertyName::fromString('copyright'), '© cat Photos', MetaDataGlobalScope::create());
 
         self::assertSame(['neos:other-asset', 'neos:some-asset'], $this->find('cat'), 'and ordered by asset source id, then asset id');
     }
@@ -407,7 +407,7 @@ class MetaDataStorageProviderDbalAdapterTest extends FunctionalTestCase
      */
     public function globalValuesAreFoundRegardlessOfTheChain(): void
     {
-        $this->storage->setMetaDataPropertyValue($this->asset, MetaDataPropertyName::fromString('copyright'), '© Acme', MetaDataGlobalScope::create());
+        $this->storage->setMetaDataPropertyValue($this->asset, MetaDataPropertyName::fromString('copyright'), '© acme', MetaDataGlobalScope::create());
 
         self::assertSame(['neos:some-asset'], $this->find('acme', chain: [$this->de, $this->en]));
         self::assertSame(['neos:some-asset'], $this->find('acme', chain: [$this->en]));
@@ -419,7 +419,7 @@ class MetaDataStorageProviderDbalAdapterTest extends FunctionalTestCase
     public function anAssetMatchingSeveralTimesIsReturnedOnce(): void
     {
         $this->storage->setMetaDataPropertyValue($this->asset, $this->caption, 'A cat', $this->en);
-        $this->storage->setMetaDataPropertyValue($this->asset, MetaDataPropertyName::fromString('copyright'), '© Cat Photos', MetaDataGlobalScope::create());
+        $this->storage->setMetaDataPropertyValue($this->asset, MetaDataPropertyName::fromString('copyright'), '© cat Photos', MetaDataGlobalScope::create());
 
         self::assertSame(['neos:some-asset'], $this->find('cat'));
     }
@@ -467,8 +467,8 @@ class MetaDataStorageProviderDbalAdapterTest extends FunctionalTestCase
      */
     public function valuesOfAScopeThatContradictsTheSearchedOneAreNotFound(): void
     {
-        $this->addRawValue($this->asset, 'copyright', $this->en->hash, '© Stale');
-        $this->addRawValue($this->asset, 'caption', 'global', 'Stale caption');
+        $this->addRawValue($this->asset, 'copyright', $this->en->hash, '© stale');
+        $this->addRawValue($this->asset, 'caption', 'global', 'stale caption');
 
         self::assertSame([], $this->find('stale', chain: [$this->en]));
     }
