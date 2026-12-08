@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace Neos\MetaData;
 
+use Neos\Flow\Annotations as Flow;
 use Neos\MetaData\Configuration\MetaDataConfigurationProvider;
 use Neos\MetaData\DimensionSpacePointProvider\DimensionSpacePointProvider;
+use Neos\MetaData\Service\AssetUpdateEmitter;
 use Neos\MetaData\Storage\MetaDataStorage;
 
-final readonly class MetaDataManagerFactory
+#[Flow\Scope('singleton')]
+class MetaDataManagerFactory
 {
     public function __construct(
-        private MetaDataStorage $metaDataStorageProvider,
-        private DimensionSpacePointProvider $dimensionSpacePointProvider,
-        private MetaDataConfigurationProvider $assetMetaDataConfigurationProvider,
+        private readonly MetaDataStorage $metaDataStorageProvider,
+        private readonly DimensionSpacePointProvider $dimensionSpacePointProvider,
+        private readonly MetaDataConfigurationProvider $assetMetaDataConfigurationProvider,
+        private readonly AssetUpdateEmitter $assetUpdateEmitter,
     )
     {
     }
@@ -24,6 +28,7 @@ final readonly class MetaDataManagerFactory
             $this->dimensionSpacePointProvider,
             $this->assetMetaDataConfigurationProvider->getPropertyConfiguration(),
             $this->metaDataStorageProvider,
+            $this->assetUpdateEmitter,
         );
     }
 }

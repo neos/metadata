@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Neos\Flow\Persistence\Doctrine\Migrations;
+
+use Doctrine\DBAL\Driver\AbstractPostgreSQLDriver;
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
+
+final class Version20260415145934 extends AbstractMigration
+{
+    public function getDescription(): string
+    {
+        return 'Initial neos_metadata_value table';
+    }
+
+    public function up(Schema $schema): void
+    {
+        $this->abortIf(!$this->connection->getDriver() instanceof AbstractPostgreSQLDriver, 'Migration can only be executed safely on PostgreSQL.');
+
+        $this->addSql('CREATE TABLE neos_metadata_value (
+            asset_source_id VARCHAR(255) DEFAULT NULL,
+            asset_id VARCHAR(40) DEFAULT NULL,
+            property_name VARCHAR(40) NOT NULL,
+            property_value TEXT NOT NULL,
+            dimension_hash VARCHAR(250) NOT NULL,
+            CONSTRAINT idx_unique UNIQUE (asset_source_id, asset_id, property_name, dimension_hash)
+        )');
+    }
+
+    public function down(Schema $schema): void
+    {
+        $this->abortIf(!$this->connection->getDriver() instanceof AbstractPostgreSQLDriver, 'Migration can only be executed safely on PostgreSQL.');
+
+        $this->addSql('DROP TABLE neos_metadata_value');
+    }
+}

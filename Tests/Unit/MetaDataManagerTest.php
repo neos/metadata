@@ -16,6 +16,7 @@ use Neos\MetaData\Domain\Dto\MetaDataPropertyDefinitions;
 use Neos\MetaData\Domain\Dto\MetaDataPropertyName;
 use Neos\MetaData\Domain\Dto\MetaDataPropertyNames;
 use Neos\MetaData\MetaDataManager;
+use Neos\MetaData\Service\AssetUpdateEmitter;
 use Neos\MetaData\Storage\MetaDataStorage;
 use Neos\MetaData\Tests\Unit\Fixtures\DimensionSpacePointProviderMocks;
 use Neos\MetaData\Tests\Unit\Fixtures\PropertyDefinitionsFixture;
@@ -36,6 +37,7 @@ class MetaDataManagerTest extends UnitTestCase
 
     private MetaDataStorage&MockObject $storage;
     private DimensionSpacePointProvider&MockObject $dimensionSpacePointProvider;
+    private AssetUpdateEmitter&MockObject $assetUpdateEmitter;
     private MetaDataManager $metaDataManager;
     private MetaDataAssetReference $asset;
     private MetaDataDimensionSpacePoint $de;
@@ -51,6 +53,7 @@ class MetaDataManagerTest extends UnitTestCase
         $this->es = self::language('es');
 
         $this->storage = $this->createMock(MetaDataStorage::class);
+        $this->assetUpdateEmitter = $this->createMock(AssetUpdateEmitter::class);
         $this->dimensionSpacePointProvider = $this->createLanguageDimensions();
         $this->metaDataManager = $this->managerFor(PropertyDefinitionsFixture::default());
         $this->asset = MetaDataAssetReference::create('neos', 'some-asset');
@@ -347,6 +350,42 @@ class MetaDataManagerTest extends UnitTestCase
     /**
      * @test
      */
+    public function settingAValueEmitsAssetUpdated(): void
+    {
+        $this->assetUpdateEmitter->expects(self::once())
+            ->method('emitAssetUpdated')
+            ->with($this->asset);
+
+        $this->metaDataManager->setMetaDataPropertyValue($this->asset, 'caption', 'A cat', $this->de);
+    }
+
+    /**
+     * @test
+     */
+    public function unsettingAValueEmitsAssetUpdated(): void
+    {
+        $this->assetUpdateEmitter->expects(self::once())
+            ->method('emitAssetUpdated')
+            ->with($this->asset);
+
+        $this->metaDataManager->unsetMetaDataPropertyValue($this->asset, 'caption', $this->de);
+    }
+
+    /**
+     * The values are removed when the asset itself is removed, so there is no update to signal
+     *
+     * @test
+     */
+    public function removingAllValuesDoesNotEmitAssetUpdated(): void
+    {
+        $this->assetUpdateEmitter->expects(self::never())->method('emitAssetUpdated');
+
+        $this->metaDataManager->unsetMetaDataPropertyValues($this->asset);
+    }
+
+    /**
+     * @test
+     */
     public function writingAnUndefinedPropertyThrows(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -621,7 +660,7 @@ class MetaDataManagerTest extends UnitTestCase
 
     private function managerFor(MetaDataPropertyDefinitions $propertyDefinitions): MetaDataManager
     {
-        return new MetaDataManager($this->dimensionSpacePointProvider, $propertyDefinitions, $this->storage);
+        return new MetaDataManager($this->dimensionSpacePointProvider, $propertyDefinitions, $this->storage, $this->assetUpdateEmitter);
     }
 
     /**
@@ -648,7 +687,7 @@ class MetaDataManagerTest extends UnitTestCase
      */
     private static function hashesOf(MetaDataDimensionSpacePoints $dimensionSpacePoints): array
     {
-        return $dimensionSpacePoints->map(static fn (MetaDataDimensionSpacePoint $dimensionSpacePoint) => $dimensionSpacePoint->hash);
+        return array_values($dimensionSpacePoints->map(static fn (MetaDataDimensionSpacePoint $dimensionSpacePoint) => $dimensionSpacePoint->hash));
     }
 
     /**
@@ -656,6 +695,6 @@ class MetaDataManagerTest extends UnitTestCase
      */
     private static function valuesOf(MetaDataPropertyNames $propertyNames): array
     {
-        return $propertyNames->map(static fn (MetaDataPropertyName $propertyName) => $propertyName->value);
+        return array_values($propertyNames->map(static fn (MetaDataPropertyName $propertyName) => $propertyName->value));
     }
 }

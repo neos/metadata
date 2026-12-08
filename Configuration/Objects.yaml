@@ -7,6 +7,8 @@
       object: 'Neos\MetaData\DimensionSpacePointProvider\DimensionSpacePointProviderContentRepositoryAdapter'
     3:
       object: 'Neos\MetaData\Configuration\MetaDataConfigurationProviderYamlAdapter'
+    4:
+      object: 'Neos\MetaData\Service\AssetUpdateEmitter'
 
 'Neos\MetaData\Configuration\MetaDataConfigurationProviderYamlAdapterFactory':
   scope: singleton

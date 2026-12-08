@@ -13,6 +13,7 @@ use Neos\MetaData\Maintenance\MetaDataRepair;
 use Neos\MetaData\Maintenance\MetaDataRepairAction;
 use Neos\MetaData\Maintenance\MetaDataRepairActionType;
 use Neos\MetaData\MetaDataManager;
+use Neos\MetaData\Service\AssetUpdateEmitter;
 use Neos\MetaData\Storage\MetaDataStorage;
 use Neos\MetaData\Storage\MetaDataStoredValue;
 use Neos\MetaData\Tests\Unit\Fixtures\DimensionSpacePointProviderMocks;
@@ -34,6 +35,7 @@ class MetaDataRepairTest extends UnitTestCase
     use DimensionSpacePointProviderMocks;
 
     private MaintainableMetaDataStorage&MockObject $storage;
+    private AssetUpdateEmitter&MockObject $assetUpdateEmitter;
     private MetaDataManager $metaDataManager;
     private MetaDataRepair $metaDataRepair;
     private MetaDataAssetReference $asset;
@@ -57,6 +59,7 @@ class MetaDataRepairTest extends UnitTestCase
 
         $dimensions = $this->createLanguageDimensions();
         $this->storage = $this->createMock(MaintainableMetaDataStorage::class);
+        $this->assetUpdateEmitter = $this->createMock(AssetUpdateEmitter::class);
         $this->storage->method('setMetaDataPropertyValue')->willReturnCallback(
             function (MetaDataAssetReference $assetReference, MetaDataPropertyName $propertyName, string|int|bool $value, MetaDataDimensionSpacePoint|MetaDataGlobalScope $scope): void {
                 $this->calls[] = sprintf(
@@ -77,7 +80,7 @@ class MetaDataRepairTest extends UnitTestCase
             }
         );
 
-        $this->metaDataManager = new MetaDataManager($dimensions, PropertyDefinitionsFixture::default(), $this->storage);
+        $this->metaDataManager = new MetaDataManager($dimensions, PropertyDefinitionsFixture::default(), $this->storage, $this->assetUpdateEmitter);
         $this->metaDataRepair = new MetaDataRepair($this->metaDataManager, $dimensions, $this->storage);
     }
 
@@ -264,7 +267,7 @@ class MetaDataRepairTest extends UnitTestCase
     {
         $dimensions = $this->createEmptyDimensions();
         $metaDataRepair = new MetaDataRepair(
-            new MetaDataManager($dimensions, PropertyDefinitionsFixture::default(), $this->storage),
+            new MetaDataManager($dimensions, PropertyDefinitionsFixture::default(), $this->storage, $this->assetUpdateEmitter),
             $dimensions,
             $this->storage,
         );
@@ -306,7 +309,7 @@ class MetaDataRepairTest extends UnitTestCase
         $dimensions = $this->createLanguageDimensions();
         $storage = $this->createMock(MetaDataStorage::class);
         return new MetaDataRepair(
-            new MetaDataManager($dimensions, PropertyDefinitionsFixture::default(), $storage),
+            new MetaDataManager($dimensions, PropertyDefinitionsFixture::default(), $storage, $this->assetUpdateEmitter),
             $dimensions,
             $storage,
         );

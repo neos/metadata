@@ -19,7 +19,7 @@ namespace Neos\MetaData\Domain\Dto;
  * shared by all dimensions, so it is never inherited: {@see self::$inheritedValue} and
  * {@see self::$inheritedFrom} are always NULL.
  */
-final readonly class MetaDataPropertyValue
+final class MetaDataPropertyValue
 {
     /**
      * @param string|int|bool|null $value the effective value, i.e. the own value falling back to the inherited one
@@ -28,10 +28,10 @@ final readonly class MetaDataPropertyValue
      * @param MetaDataDimensionSpacePoint|null $inheritedFrom the dimension space point the inherited value stems from
      */
     private function __construct(
-        public string|int|bool|null $value,
-        public string|int|bool|null $ownValue,
-        public string|int|bool|null $inheritedValue,
-        public ?MetaDataDimensionSpacePoint $inheritedFrom,
+        public readonly string|int|bool|null $value,
+        public readonly string|int|bool|null $ownValue,
+        public readonly string|int|bool|null $inheritedValue,
+        public readonly ?MetaDataDimensionSpacePoint $inheritedFrom,
     ) {
     }
 

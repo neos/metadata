@@ -44,8 +44,10 @@ class DimensionSpacePointProviderContentRepositoryAdapter implements DimensionSp
     private function getAllPresets(): array
     {
         if ($this->allPresets === null) {
+            /** @phpstan-ignore assign.propertyType */
             $this->allPresets = $this->configurationContentDimensionPresetSource->getAllPresets();
         }
+        /** @phpstan-ignore return.type */
         return $this->allPresets;
     }
 

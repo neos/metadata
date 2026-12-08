@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Neos\MetaData;
 
 use InvalidArgumentException;
+use Neos\Flow\Annotations as Flow;
 use Neos\MetaData\DimensionSpacePointProvider\DimensionSpacePointProvider;
 use Neos\MetaData\Domain\Dto\MetaDataAssetFilter;
 use Neos\MetaData\Domain\Dto\MetaDataAssetReference;
@@ -18,6 +19,7 @@ use Neos\MetaData\Domain\Dto\MetaDataPropertyNames;
 use Neos\MetaData\Domain\Dto\MetaDataPropertyType;
 use Neos\MetaData\Domain\Dto\MetaDataPropertyValue;
 use Neos\MetaData\Domain\Dto\MetaDataPropertyValues;
+use Neos\MetaData\Service\AssetUpdateEmitter;
 use Neos\MetaData\Storage\MetaDataStorage;
 
 /**
@@ -30,12 +32,14 @@ use Neos\MetaData\Storage\MetaDataStorage;
  * Wherever a dimension space point can be passed, NULL means the default dimension space point
  * {@see DimensionSpacePointProvider::getDefaultDimensionSpacePoint()}.
  */
-final readonly class MetaDataManager
+#[Flow\Scope('singleton')]
+class MetaDataManager
 {
     public function __construct(
         private DimensionSpacePointProvider $dimensionSpacePointProvider,
         private MetaDataPropertyDefinitions $propertyDefinitions,
         private MetaDataStorage $storage,
+        private AssetUpdateEmitter $assetUpdateEmitter,
     ) {
     }
 
@@ -72,6 +76,7 @@ final readonly class MetaDataManager
             $propertyDefinition->type->coerceForStorage($value),
             $this->writeScope($propertyDefinition, $dimensionSpacePoint),
         );
+        $this->assetUpdateEmitter->emitAssetUpdated($assetReference);
     }
 
     public function unsetMetaDataPropertyValue(
@@ -87,6 +92,15 @@ final readonly class MetaDataManager
             $propertyDefinition->name,
             $this->writeScope($propertyDefinition, $dimensionSpacePoint),
         );
+        $this->assetUpdateEmitter->emitAssetUpdated($assetReference);
+    }
+
+    /**
+     * Removes all global and scoped metadata property values for the given asset reference.
+     */
+    public function unsetMetaDataPropertyValues(MetaDataAssetReference $assetReference): void
+    {
+        $this->storage->unsetMetaDataPropertyValues($assetReference);
     }
 
     /**

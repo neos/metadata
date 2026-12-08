@@ -7,7 +7,7 @@
         "php": "^8.4",
         "neos/media": "^8.3 || ^8.4 || ^9.0",
         "webmozart/assert": "^1 || ^2",
-        "doctrine/dbal": "*"
+        "doctrine/dbal": "^2.13 || ^3"
     },
     "suggest": {
         "neos/content-repository": "^8.3"
@@ -15,7 +15,7 @@
     "require-dev": {
         "neos/content-repository": "^8.3",
         "phpunit/phpunit": "^11.0",
-        "phpstan/phpstan": "^1.12"
+        "phpstan/phpstan": "^2.3"
     },
     "autoload": {
         "psr-4": {
