@@ -16,8 +16,8 @@ can be declared to have a *global scope*, giving them a single value shared by a
 ## Requirements
 
 * PHP 8.4 or newer
-* `neos/media` 8.3 or 8.4
-* MySQL, MariaDB or PostgreSQL (shipped Doctrine migrations and the DBAL storage adapter cover both lines)
+* Neos 8.3 or 8.4 (`neos/media` 8.3 or 8.4)
+* MySQL/MariaDB or PostgreSQL; the storage adapter supports Doctrine DBAL 2.13 and 3.x
 
 ## Installation
 
@@ -140,6 +140,14 @@ Unknown property names, dimension space points that are not allowed by the confi
 constraints and values that do not match the type a property is declared with lead to an
 `InvalidArgumentException`.
 
+### Signals
+
+`setMetaDataPropertyValue()` and `unsetMetaDataPropertyValue()` emit the `assetUpdated` signal of
+`Neos\Media\Domain\Service\AssetService` for local assets (`assetSourceId` `neos`), so content caches
+and other listeners see metadata changes. One signal is emitted per written value. Assets of other
+asset sources are not resolved, and `unsetMetaDataPropertyValues()` (used when an asset is removed)
+emits nothing.
+
 ### Reading values: own, inherited and effective
 
 There is a single read, because the three things one usually wants to know are three views of the same
@@ -210,7 +218,7 @@ like they are read regardless of it.
 
 The result is lazily streamed, contains each asset at most once and is ordered by asset source id and
 asset id. It carries `MetaDataAssetReference`s – the identity of an asset within its asset source – not
-`Asset` objects; resolving those is up to the caller, this package never touches the asset model.
+`Asset` objects; resolving those is up to the caller.
 Unknown property names and dimension space points that are not allowed by the configured preset
 constraints lead to an `InvalidArgumentException`, as they do everywhere else.
 
@@ -278,7 +286,8 @@ because a broken dimension configuration would otherwise look like every value b
 ## Architecture and extension points
 
 The `MetaDataManager` is assembled by `MetaDataManagerFactory` from three interfaces, each wired to a
-default implementation in `Configuration/Objects.yaml`. Replace any of them to change the behaviour:
+default implementation in `Configuration/Objects.yaml`, plus the `AssetUpdateEmitter` that emits the
+media `assetUpdated` signal. Replace any of the interfaces to change the behaviour:
 
 | Interface                        | Default implementation                                    | Responsibility                                                             |
 |----------------------------------|-----------------------------------------------------------|-----------------------------------------------------------------------------|
@@ -304,8 +313,9 @@ never proxied.
 ### Storage format
 
 All values live in a single table `neos_metadata_value` with a unique index over `asset_source_id`,
-`asset_id`, `property_name` and `dimension_hash`. Rows are deleted together with their asset via a
-foreign key with `ON DELETE CASCADE`.
+`asset_id`, `property_name` and `dimension_hash`. Rows are removed when the asset is removed: the
+package listens to the `assetRemoved` signal of Neos.Media and deletes the values for that asset
+reference.
 
 For localized properties the `dimension_hash` is the md5 of the JSON encoded, key-sorted dimension
 coordinates. For properties with a global scope it is the literal string `global` – an md5 is always 32
@@ -342,6 +352,7 @@ They are split along the seams the package is built on:
 | `MetaDataManagerTest`                                 | The resolution rules, with the storage and the dimension space point provider as test doubles |
 | `MetaDataRepairTest`                                  | Which stored values contradict the configuration and what is done about them        |
 | `MetaDataPropertyTypeTest`                            | Coercing values to a declared type and back                                         |
+| `AssetUpdateEmitterTest`                              | The bridge from metadata writes to the media `assetUpdated` signal                   |
 | `MetaDataStorageProviderDbalAdapterTest`              | The `MetaDataStorage` implementation, **functional**                                |
 | `DimensionSpacePointProviderContentRepositoryAdapterTest` | The `DimensionSpacePointProvider` implementation                                |
 | `MetaDataConfigurationProviderYamlAdapterTest`        | The `MetaDataConfigurationProvider` implementation                                  |
