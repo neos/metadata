@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, '[0-9]+.[0-9]' ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, '[0-9]+.[0-9]' ]
 
 env:
   PACKAGE_FOLDER: metadata
@@ -52,7 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         php-versions: ['8.4']
-        flow-versions: ['8.4']
+        flow-versions: ['8.3', '8.4', '9.0']
         database: ['mariadb', 'postgres']
         include:
           - database: mariadb
