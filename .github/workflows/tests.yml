@@ -50,7 +50,8 @@ jobs:
       matrix:
         php-versions: ['8.4']
         flow-versions: ['9.2']
-        database: ['mariadb', 'postgres']
+        # PostgreSQL is not officially supported by Neos 9 yet.
+        database: ['mariadb']
         include:
           - database: mariadb
             driver: pdo_mysql
@@ -61,16 +62,6 @@ jobs:
             db-extension: mysql
             db-image: mariadb:11
             db-health-cmd: mariadb-admin ping --silent
-          - database: postgres
-            driver: pdo_pgsql
-            db-port: 5432
-            db-user: neos
-            db-password: neos
-            # `utf8mb4` is a MySQL charset; Postgres rejects it as client_encoding
-            db-charset: utf8
-            db-extension: pgsql
-            db-image: postgres:16
-            db-health-cmd: pg_isready -U neos -d neos
 
     services:
       database:
@@ -78,9 +69,6 @@ jobs:
         env:
           MARIADB_DATABASE: neos
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
-          POSTGRES_DB: neos
-          POSTGRES_USER: neos
-          POSTGRES_PASSWORD: neos
         ports:
           - ${{ matrix.db-port }}:${{ matrix.db-port }}
         options: >-
@@ -126,8 +114,8 @@ jobs:
             "neos/contentgraph-doctrinedbaladapter:^9.0" \
             "neos/contentrepository-export:^9.0"
 
-          # The storage tests target a real SQL database, so the Testing context uses the CI database
-          # service of this job — MariaDB or PostgreSQL — instead of the default in-memory sqlite backend.
+          # The storage tests target a real SQL database, so the Testing context uses the MariaDB
+          # service of this job instead of the default in-memory sqlite backend.
           mkdir -p Configuration/Testing
           cat > Configuration/Testing/Settings.yaml <<'EOF'
           Neos:
@@ -140,7 +128,6 @@ jobs:
                   dbname: 'neos'
                   user: '${{ matrix.db-user }}'
                   password: '${{ matrix.db-password }}'
-                  # Flow defaults to the MySQL charset `utf8mb4`, which Postgres rejects as client_encoding
                   charset: '${{ matrix.db-charset }}'
           EOF
 
@@ -155,8 +142,8 @@ jobs:
           bin/phpunit --colors -c Build/BuildEssentials/PhpUnit/UnitTests.xml Packages/Application/Neos.MetaData/Tests/Unit/
 
       - name: Run Functional tests
-        # The storage tests target a real SQL database and run against the database service container
-        # of this job (MariaDB or PostgreSQL). They would be skipped on the default sqlite backend.
+        # The storage tests target a real SQL database and run against the MariaDB service container
+        # of this job. They would be skipped on the default sqlite backend.
         run: |
           cd ${FLOW_FOLDER}
           bin/phpunit --colors -c Build/BuildEssentials/PhpUnit/FunctionalTests.xml Packages/Application/Neos.MetaData/Tests/Functional/
