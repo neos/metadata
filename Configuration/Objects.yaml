@@ -4,7 +4,7 @@
     1:
       object: 'Neos\MetaData\Storage\MetaDataStorageProviderDbalAdapter'
     2:
-      object: 'Neos\MetaData\DimensionSpacePointProvider\DimensionSpacePointProviderContentRepositoryAdapter'
+      object: 'Neos\MetaData\DimensionSpacePointProvider\DimensionSpacePointProvider'
     3:
       object: 'Neos\MetaData\Configuration\MetaDataConfigurationProviderYamlAdapter'
     4:
@@ -23,7 +23,11 @@
   factoryObjectName: Neos\MetaData\MetaDataManagerFactory
 
 'Neos\MetaData\DimensionSpacePointProvider\DimensionSpacePointProvider':
-  className: Neos\MetaData\DimensionSpacePointProvider\DimensionSpacePointProviderContentRepositoryAdapter
+  factoryObjectName: 'Neos\MetaData\DimensionSpacePointProvider\DimensionSpacePointProviderFactory'
+  factoryMethodName: 'create'
+  arguments:
+    1:
+      setting: 'Neos.MetaData.contentRepositoryId'
 
 'Neos\MetaData\Storage\MetaDataStorage':
   className: Neos\MetaData\Storage\MetaDataStorageProviderDbalAdapter

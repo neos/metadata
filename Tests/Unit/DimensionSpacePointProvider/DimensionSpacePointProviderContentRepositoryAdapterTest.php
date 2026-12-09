@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Neos\MetaData\Tests\Unit\DimensionSpacePointProvider;
 
-use Neos\ContentRepository\Domain\Service\ConfigurationContentDimensionPresetSource;
+use Neos\ContentRepository\Core\Dimension\ConfigurationBasedContentDimensionSource;
+use Neos\ContentRepository\Core\Dimension\ContentDimensionSourceInterface;
+use Neos\ContentRepository\Core\DimensionSpace\ContentDimensionZookeeper;
+use Neos\ContentRepository\Core\DimensionSpace\DimensionSpacePoint;
+use Neos\ContentRepository\Core\DimensionSpace\InterDimensionalVariationGraph;
 use Neos\Flow\Tests\UnitTestCase;
 use Neos\MetaData\DimensionSpacePointProvider\DimensionSpacePointProviderContentRepositoryAdapter;
 use Neos\MetaData\Domain\Dto\MetaDataDimensionSpacePoint;
@@ -15,31 +19,24 @@ use Neos\MetaData\Domain\Dto\MetaDataDimensionSpacePoint;
  */
 class DimensionSpacePointProviderContentRepositoryAdapterTest extends UnitTestCase
 {
-    public static function setUpBeforeClass(): void
-    {
-        // Loading the class here rather than from within a test keeps compile time deprecations of the
-        // (optional) content repository package out of the test output
-        class_exists(ConfigurationContentDimensionPresetSource::class);
-    }
-
     public function setUp(): void
     {
-        if (!class_exists(ConfigurationContentDimensionPresetSource::class)) {
-            self::markTestSkipped('neos/content-repository is not installed');
+        if (!interface_exists(ContentDimensionSourceInterface::class)) {
+            self::markTestSkipped('neos/contentrepository-core is not installed');
         }
     }
 
     /**
      * @test
      */
-    public function theDefaultDimensionSpacePointIsBuiltFromTheDefaultOfEveryDimension(): void
+    public function theConfiguredDefaultDimensionSpacePointIsReturned(): void
     {
-        $adapter = $this->adapter([
-            'language' => ['default' => 'en', 'defaultPreset' => 'en', 'presets' => ['en' => ['values' => ['en']], 'de' => ['values' => ['de', 'en']]]],
-            'country' => ['default' => 'us', 'defaultPreset' => 'us', 'presets' => ['us' => ['values' => ['us']], 'at' => ['values' => ['at', 'us']]]],
-        ]);
+        $adapter = $this->adapter(
+            ['language' => ['values' => ['en' => ['label' => 'English'], 'de' => ['label' => 'German']]]],
+            ['language' => 'de']
+        );
 
-        self::assertSame(['language' => 'en', 'country' => 'us'], $adapter->getDefaultDimensionSpacePoint()->coordinates);
+        self::assertSame(['language' => 'de'], $adapter->getDefaultDimensionSpacePoint()->coordinates);
     }
 
     /**
@@ -47,7 +44,10 @@ class DimensionSpacePointProviderContentRepositoryAdapterTest extends UnitTestCa
      */
     public function theChainStartsWithTheDimensionSpacePointItself(): void
     {
-        $adapter = $this->adapter(['language' => ['default' => 'en', 'defaultPreset' => 'en', 'presets' => ['en' => ['values' => ['en']], 'de' => ['values' => ['de', 'en']]]]]);
+        $adapter = $this->adapter(
+            ['language' => $this->languageWithGermanSpecialization()],
+            ['language' => 'en']
+        );
 
         $chain = $adapter->getDimensionSpacePointChain(MetaDataDimensionSpacePoint::fromCoordinates(['language' => 'de']));
 
@@ -59,7 +59,10 @@ class DimensionSpacePointProviderContentRepositoryAdapterTest extends UnitTestCa
      */
     public function aDimensionSpacePointWithoutFallbacksIsItsOwnChain(): void
     {
-        $adapter = $this->adapter(['language' => ['default' => 'en', 'defaultPreset' => 'en', 'presets' => ['en' => ['values' => ['en']], 'de' => ['values' => ['de', 'en']]]]]);
+        $adapter = $this->adapter(
+            ['language' => $this->languageWithGermanSpecialization()],
+            ['language' => 'en']
+        );
 
         $chain = $adapter->getDimensionSpacePointChain(MetaDataDimensionSpacePoint::fromCoordinates(['language' => 'en']));
 
@@ -71,12 +74,24 @@ class DimensionSpacePointProviderContentRepositoryAdapterTest extends UnitTestCa
      */
     public function chainsOfSeveralDimensionsAreOrderedByTotalFallbackDistance(): void
     {
-        $adapter = $this->adapter([
-            'language' => ['default' => 'en', 'defaultPreset' => 'en', 'presets' => ['en' => ['values' => ['en']], 'de' => ['values' => ['de', 'en']]]],
-            'country' => ['default' => 'us', 'defaultPreset' => 'us', 'presets' => ['us' => ['values' => ['us']], 'at' => ['values' => ['at', 'us']]]],
-        ]);
+        $adapter = $this->adapter(
+            [
+                'language' => $this->languageWithGermanSpecialization(),
+                'country' => [
+                    'values' => [
+                        'us' => [
+                            'label' => 'United States',
+                            'specializations' => ['at' => ['label' => 'Austria']],
+                        ],
+                    ],
+                ],
+            ],
+            ['language' => 'en', 'country' => 'us']
+        );
 
-        $chain = $adapter->getDimensionSpacePointChain(MetaDataDimensionSpacePoint::fromCoordinates(['language' => 'de', 'country' => 'at']));
+        $chain = $adapter->getDimensionSpacePointChain(
+            MetaDataDimensionSpacePoint::fromCoordinates(['language' => 'de', 'country' => 'at'])
+        );
 
         self::assertSame([
             ['language' => 'de', 'country' => 'at'],
@@ -91,7 +106,7 @@ class DimensionSpacePointProviderContentRepositoryAdapterTest extends UnitTestCa
      */
     public function withoutContentDimensionsTheOnlyDimensionSpacePointIsTheEmptyOne(): void
     {
-        $adapter = $this->adapter([]);
+        $adapter = $this->adapter([], []);
 
         self::assertSame([], $adapter->getDefaultDimensionSpacePoint()->coordinates);
         self::assertTrue($adapter->isDimensionSpacePointValid(MetaDataDimensionSpacePoint::fromCoordinates([])));
@@ -103,7 +118,10 @@ class DimensionSpacePointProviderContentRepositoryAdapterTest extends UnitTestCa
      */
     public function unknownDimensionValuesAreNotValid(): void
     {
-        $adapter = $this->adapter(['language' => ['default' => 'en', 'defaultPreset' => 'en', 'presets' => ['en' => ['values' => ['en']], 'de' => ['values' => ['de', 'en']]]]]);
+        $adapter = $this->adapter(
+            ['language' => $this->languageWithGermanSpecialization()],
+            ['language' => 'en']
+        );
 
         self::assertTrue($adapter->isDimensionSpacePointValid(MetaDataDimensionSpacePoint::fromCoordinates(['language' => 'de'])));
         self::assertFalse($adapter->isDimensionSpacePointValid(MetaDataDimensionSpacePoint::fromCoordinates(['language' => 'es'])));
@@ -111,23 +129,31 @@ class DimensionSpacePointProviderContentRepositoryAdapterTest extends UnitTestCa
     }
 
     /**
-     * A preset identifier does not have to equal the primary value of that preset. Everything else in
-     * the adapter works with values, so enumerating by identifier would produce dimension space points
-     * that cannot be validated or resolved.
-     *
      * @test
      */
-    public function dimensionSpacePointsAreEnumeratedByPresetValueRatherThanByPresetIdentifier(): void
+    public function dimensionSpacePointsAreEnumeratedFromTheVariationGraph(): void
     {
-        $adapter = $this->adapter([
-            'language' => [
-                'default' => 'en',
-                'defaultPreset' => 'english',
-                'presets' => ['english' => ['values' => ['en']], 'german' => ['values' => ['de', 'en']]],
+        $adapter = $this->adapter(
+            [
+                'language' => $this->languageWithGermanSpecialization(),
+                'country' => [
+                    'values' => [
+                        'us' => [
+                            'label' => 'United States',
+                            'specializations' => ['at' => ['label' => 'Austria']],
+                        ],
+                    ],
+                ],
             ],
-        ]);
+            ['language' => 'en', 'country' => 'us']
+        );
 
-        self::assertSame([['language' => 'en'], ['language' => 'de']], self::coordinates($adapter->getDimensionSpacePoints()));
+        self::assertEqualsCanonicalizing([
+            ['language' => 'en', 'country' => 'us'],
+            ['language' => 'de', 'country' => 'us'],
+            ['language' => 'en', 'country' => 'at'],
+            ['language' => 'de', 'country' => 'at'],
+        ], self::coordinates($adapter->getDimensionSpacePoints()));
     }
 
     /**
@@ -135,13 +161,10 @@ class DimensionSpacePointProviderContentRepositoryAdapterTest extends UnitTestCa
      */
     public function everyEnumeratedDimensionSpacePointIsValid(): void
     {
-        $adapter = $this->adapter([
-            'language' => [
-                'default' => 'en',
-                'defaultPreset' => 'english',
-                'presets' => ['english' => ['values' => ['en']], 'german' => ['values' => ['de', 'en']]],
-            ],
-        ]);
+        $adapter = $this->adapter(
+            ['language' => $this->languageWithGermanSpecialization()],
+            ['language' => 'en']
+        );
 
         foreach ($adapter->getDimensionSpacePoints() as $dimensionSpacePoint) {
             self::assertTrue(
@@ -155,28 +178,42 @@ class DimensionSpacePointProviderContentRepositoryAdapterTest extends UnitTestCa
         );
     }
 
-    /**
-     * @test
-     */
-    public function presetsWithoutValuesAreNotEnumerated(): void
-    {
-        $adapter = $this->adapter([
-            'language' => ['default' => 'en', 'defaultPreset' => 'en', 'presets' => ['en' => ['values' => ['en']], 'broken' => []]],
-        ]);
-
-        self::assertSame([['language' => 'en']], self::coordinates($adapter->getDimensionSpacePoints()));
-    }
-
     // -----------------------
 
     /**
-     * @param array<string, mixed> $presets
+     * @return array<string, mixed>
      */
-    private function adapter(array $presets): DimensionSpacePointProviderContentRepositoryAdapter
+    private function languageWithGermanSpecialization(): array
     {
-        $presetSource = new ConfigurationContentDimensionPresetSource();
-        $presetSource->setConfiguration($presets);
-        return new DimensionSpacePointProviderContentRepositoryAdapter($presetSource);
+        return [
+            'values' => [
+                'en' => [
+                    'label' => 'English',
+                    'specializations' => [
+                        'de' => ['label' => 'German'],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $dimensionConfiguration
+     * @param array<string, string> $defaultCoordinates
+     */
+    private function adapter(array $dimensionConfiguration, array $defaultCoordinates): DimensionSpacePointProviderContentRepositoryAdapter
+    {
+        $contentDimensionSource = new ConfigurationBasedContentDimensionSource($dimensionConfiguration);
+        $variationGraph = new InterDimensionalVariationGraph(
+            $contentDimensionSource,
+            new ContentDimensionZookeeper($contentDimensionSource),
+        );
+
+        return new DimensionSpacePointProviderContentRepositoryAdapter(
+            $contentDimensionSource,
+            $variationGraph,
+            DimensionSpacePoint::fromArray($defaultCoordinates),
+        );
     }
 
     /**
