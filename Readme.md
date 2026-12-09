@@ -17,6 +17,7 @@ can be declared to have a *global scope*, giving them a single value shared by a
 
 * PHP 8.4 or newer
 * Neos 9 (`neos/media` 9.x and `neos/contentrepositoryregistry`)
+  * Use version 3.x of this package when you are using Neos 8.x
 * MySQL, MariaDB or PostgreSQL (shipped Doctrine migrations and the DBAL storage adapter cover both lines)
 
 ## Installation
